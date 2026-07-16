@@ -66,14 +66,20 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
       setActiveTask: (task) => set({ activeTask: task }),
       loadTaskRunDraft: (taskRun) => set((state) => {
         const scope = `task:${taskRun.public_id}`
-        const nextMessages = state.conversations[scope] || [message("assistant", welcomeContent)]
+        const nextMessages = state.conversations[scope] || [
+          message("assistant", welcomeContent),
+          ...(taskRun.result ? [
+            message("user", `[历史任务] **${taskRun.task_label}**\n\n${taskRun.request.analysis_goal || "查看历史预测结果与机理分析。"}`, "prediction"),
+            message("assistant", taskRun.result.analysis, "prediction"),
+          ] : []),
+        ]
         return {
           draftTaskRun: taskRun,
-          lastPrediction: null,
-          latestAnalysis: "",
-          predictionSweep: null,
+          lastPrediction: taskRun.result,
+          latestAnalysis: taskRun.result?.analysis || "",
+          predictionSweep: taskRun.sweep,
           sweepError: "",
-          providerOnline: null,
+          providerOnline: taskRun.result?.online ?? null,
           assistantScope: scope,
           assistantContext: `历史任务 · ${taskRun.task_label}`,
           messages: nextMessages,
