@@ -9,6 +9,7 @@ import core
 import db
 
 from . import chat_service
+from . import catalog_service, prediction_service
 
 
 def _session_id() -> str:
@@ -31,31 +32,20 @@ def register_routes(app) -> None:
     @app.route("/api/tasks")
     def api_tasks():
         tasks = []
-        for key, task in core.TASK_CATALOG.items():
-            tasks.append(
-                {
-                    "key": key,
-                    "label": task["label"],
-                    "dataset": task["dataset"],
-                    "property": task["property"],
-                    "summary": task["summary"],
-                    "unit_hint": task["unit_hint"],
-                    "examples": task.get("examples", {}),
-                }
-            )
+        tasks = catalog_service.list_tasks()
         return jsonify(
             {
                 "tasks": tasks,
                 "default": core.DEFAULT_TASK_KEY,
                 "checkpoints": core.discover_checkpoint_options(),
-                "status": core.dependency_status(),
+                "status": catalog_service.dependency_status(),
             }
         )
 
     @app.route("/api/catalog")
     def api_catalog():
         try:
-            tasks = core.build_frontend_catalog()
+            tasks = catalog_service.frontend_catalog()
         except core.ChemError as exc:
             return jsonify({"error": str(exc), "kind": type(exc).__name__}), 500
         return jsonify({"tasks": tasks, "default": core.DEFAULT_TASK_KEY})
@@ -63,38 +53,38 @@ def register_routes(app) -> None:
     @app.route("/api/assets/datasets")
     def api_dataset_assets():
         try:
-            return jsonify({"items": core.build_data_asset_catalog()})
+            return jsonify({"items": catalog_service.dataset_assets()})
         except core.ChemError as exc:
             return jsonify({"error": str(exc), "kind": type(exc).__name__}), 500
 
     @app.route("/api/assets/models")
     def api_model_assets():
         try:
-            return jsonify({"items": core.build_model_asset_catalog()})
+            return jsonify({"items": catalog_service.model_assets()})
         except core.ChemError as exc:
             return jsonify({"error": str(exc), "kind": type(exc).__name__}), 500
 
     @app.route("/api/assets/providers")
     def api_provider_assets():
-        return jsonify({"items": core.build_analysis_provider_catalog()})
+        return jsonify({"items": catalog_service.analysis_providers()})
 
     @app.route("/api/refresh", methods=["POST"])
     def api_refresh():
-        core.refresh_catalog()
+        catalog_service.refresh()
         return api_tasks()
 
     @app.route("/api/demo/<task_key>")
     def api_demo(task_key: str):
         if task_key not in core.TASK_CATALOG:
             return jsonify({"error": "未知任务"}), 400
-        return jsonify(core.fill_demo_inputs(task_key))
+        return jsonify(catalog_service.demo(task_key))
 
     @app.route("/api/predict", methods=["POST"])
     def api_predict():
         payload = request.get_json(silent=True) or {}
         task_run_id = None
         frontend_task = next(
-            (item for item in core.build_frontend_catalog() if item["key"] == payload.get("task_key")),
+            (item for item in catalog_service.frontend_catalog() if item["key"] == payload.get("task_key")),
             None,
         )
         if frontend_task:
@@ -103,11 +93,11 @@ def register_routes(app) -> None:
             except db.DatabaseError as exc:
                 app.logger.warning("Task persistence unavailable: %s", exc)
         try:
-            result = core.run_prediction(
+            result = prediction_service.predict(
                 task_key=payload.get("task_key", ""),
-                components_text=payload.get("components", ""),
-                fractions_text=payload.get("fractions", ""),
-                context_text=payload.get("context", ""),
+                components=payload.get("components", ""),
+                fractions=payload.get("fractions", ""),
+                context=payload.get("context", ""),
                 analysis_goal=payload.get("analysis_goal", ""),
             )
         except core.ChemError as exc:
@@ -139,11 +129,11 @@ def register_routes(app) -> None:
     def api_predict_sweep():
         payload = request.get_json(silent=True) or {}
         try:
-            result = core.run_prediction_sweep(
+            result = prediction_service.sweep(
                 task_key=payload.get("task_key", ""),
-                components_text=payload.get("components", ""),
-                fractions_text=payload.get("fractions", ""),
-                context_text=payload.get("context", ""),
+                components=payload.get("components", ""),
+                fractions=payload.get("fractions", ""),
+                context=payload.get("context", ""),
             )
         except core.ChemError as exc:
             return jsonify({"error": str(exc), "kind": type(exc).__name__}), 400

@@ -19,6 +19,8 @@ backend/routes.py      HTTP 路由与请求编排
 backend/chat_service.py 会话上下文与模型对话服务
 backend/runtime.py     CheMixHub 路径、配置、可选依赖加载
 backend/analysis_service.py Qwen 对话与本地机理分析
+backend/catalog_service.py 任务、数据集、模型、分析工具目录用例
+backend/prediction_service.py 单点预测与趋势扫描用例
 db.py                  MySQL 连接、任务仓储、聊天仓储
 core.py                兼容门面：任务目录与本地推理领域服务
 ```
