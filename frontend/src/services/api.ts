@@ -81,6 +81,11 @@ interface ChatResponse {
   online: boolean
 }
 
+export interface ChatHistoryResponse {
+  scope: string
+  messages: Array<{ role: "user" | "assistant"; content: string }>
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     credentials: "include",
@@ -183,6 +188,12 @@ export async function sendChat(message: string, scope = "global", context = ""):
     method: "POST",
     body: JSON.stringify({ message, scope, context }),
   })
+}
+
+export async function getChatHistory(scope = "global", context = ""): Promise<ChatHistoryResponse> {
+  const query = new URLSearchParams({ scope })
+  if (context) query.set("context", context)
+  return request<ChatHistoryResponse>(`/api/chat/history?${query.toString()}`)
 }
 
 export async function resetChat(scope = "global"): Promise<void> {

@@ -77,10 +77,23 @@ def ensure_schema() -> None:
           KEY idx_prediction_task_runs_archived (is_archived)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
         """
+        chat_sql = """
+        CREATE TABLE IF NOT EXISTS chat_messages (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+          session_id VARCHAR(64) NOT NULL,
+          scope VARCHAR(180) NOT NULL,
+          role VARCHAR(16) NOT NULL,
+          content MEDIUMTEXT NOT NULL,
+          created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+          PRIMARY KEY (id),
+          KEY idx_chat_messages_scope (session_id, scope, id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+        """
         connection = _connection()
         try:
             with connection.cursor() as cursor:
                 cursor.execute(sql)
+                cursor.execute(chat_sql)
             connection.commit()
             _SCHEMA_READY = True
         except Exception as exc:
@@ -310,5 +323,72 @@ def task_stats() -> dict[str, int]:
             return {key: int(row.get(key) or 0) for key in ("total", "completed", "running", "failed", "today")}
     except Exception as exc:
         raise DatabaseError(f"读取任务统计失败：{exc}") from exc
+    finally:
+        connection.close()
+
+
+def load_chat_messages(session_id: str, scope: str) -> list[dict[str, str]]:
+    ensure_schema()
+    connection = _connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT role, content
+                FROM chat_messages
+                WHERE session_id = %s AND scope = %s
+                ORDER BY id ASC
+                """,
+                (session_id, scope),
+            )
+            return [
+                {"role": str(row["role"]), "content": str(row["content"])}
+                for row in cursor.fetchall()
+            ]
+    except Exception as exc:
+        raise DatabaseError(f"读取聊天记录失败：{exc}") from exc
+    finally:
+        connection.close()
+
+
+def append_chat_messages(session_id: str, scope: str, messages: list[dict[str, Any]]) -> None:
+    if not messages:
+        return
+    ensure_schema()
+    connection = _connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.executemany(
+                """
+                INSERT INTO chat_messages (session_id, scope, role, content)
+                VALUES (%s, %s, %s, %s)
+                """,
+                [
+                    (session_id, scope, str(item.get("role", "assistant")), str(item.get("content", "")))
+                    for item in messages
+                    if item.get("content") is not None
+                ],
+            )
+        connection.commit()
+    except Exception as exc:
+        connection.rollback()
+        raise DatabaseError(f"保存聊天记录失败：{exc}") from exc
+    finally:
+        connection.close()
+
+
+def reset_chat_messages(session_id: str, scope: str) -> None:
+    ensure_schema()
+    connection = _connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM chat_messages WHERE session_id = %s AND scope = %s",
+                (session_id, scope),
+            )
+        connection.commit()
+    except Exception as exc:
+        connection.rollback()
+        raise DatabaseError(f"清空聊天记录失败：{exc}") from exc
     finally:
         connection.close()

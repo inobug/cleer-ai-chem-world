@@ -1,7 +1,7 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 
-import { resetChat, runPrediction as requestPrediction, runPredictionSweep, sendChat } from "@/services/api"
+import { getChatHistory, resetChat, runPrediction as requestPrediction, runPredictionSweep, sendChat } from "@/services/api"
 import type { PredictionResponse, PredictionSweepResponse } from "@/services/api"
 import type { ChatMessage } from "@/types/chat"
 import type { PredictionRequest, TaskDefinition } from "@/types/task"
@@ -36,6 +36,7 @@ interface WorkbenchStore {
   loadTaskRunDraft: (taskRun: TaskRunDetail) => void
   clearTaskRunDraft: () => void
   setAssistantContext: (scope: string, context: string, reset?: boolean) => void
+  loadAssistantContext: (scope: string, context: string) => Promise<void>
   setAssistantOpen: (open: boolean) => void
   runPrediction: (request: PredictionRequest) => Promise<void>
   sendMessage: (content: string) => Promise<void>
@@ -91,6 +92,28 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
         const nextMessages = reset ? [message("assistant", welcomeContent)] : state.conversations[scope] || [message("assistant", welcomeContent)]
         return { assistantScope: scope, assistantContext: context, messages: nextMessages, conversations: { ...state.conversations, [scope]: nextMessages } }
       }),
+      loadAssistantContext: async (scope, context) => {
+        get().setAssistantContext(scope, context)
+        try {
+          const response = await getChatHistory(scope, context)
+          let predictionPending = false
+          const history = response.messages.map((item) => {
+            const isPredictionUser = item.role === "user" && (
+              item.content.startsWith("[预测任务]")
+              || item.content.startsWith("[历史任务]")
+              || item.content.startsWith("已完成预测任务")
+            )
+            if (isPredictionUser) predictionPending = true
+            const kind = isPredictionUser || (item.role === "assistant" && predictionPending) ? "prediction" : "message"
+            if (item.role === "assistant") predictionPending = false
+            return message(item.role, item.content, kind)
+          })
+          if (!history.length || get().assistantScope !== scope) return
+          set((state) => ({ messages: history, conversations: { ...state.conversations, [scope]: history } }))
+        } catch {
+          // Keep the locally persisted conversation when the database is unavailable.
+        }
+      },
       setAssistantOpen: (assistantOpen) => set({ assistantOpen }),
       runPrediction: async (request) => {
         const scope = `workbench:${request.task.key}:${Date.now()}`

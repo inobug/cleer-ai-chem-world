@@ -11,7 +11,7 @@ export function GlobalAssistantDrawer() {
   const conversations = useWorkbenchStore((state) => state.conversations)
   const lastPrediction = useWorkbenchStore((state) => state.lastPrediction)
   const context = useWorkbenchStore((state) => state.assistantContext)
-  const setContext = useWorkbenchStore((state) => state.setAssistantContext)
+  const loadContext = useWorkbenchStore((state) => state.loadAssistantContext)
   const setOpen = useWorkbenchStore((state) => state.setAssistantOpen)
   if (!open) return null
 
@@ -39,8 +39,8 @@ export function GlobalAssistantDrawer() {
         <button type="button" aria-label="收起 Cleer AI" onClick={() => setOpen(false)}><X size={17} /></button>
       </header>
       <div className="assistant-context-switcher" role="tablist" aria-label="AI 上下文">
-        <button type="button" role="tab" aria-selected={scope === "global"} onClick={() => setContext("global", "通用对话")}><Globe2 size={13} />通用对话</button>
-        {activeTask && <button type="button" role="tab" aria-selected={scope.startsWith("workbench:") || scope.startsWith("task:")} onClick={() => setContext(workbenchScope, `工作台 · ${activeTask.label}`)}><ChevronRight size={13} />当前任务</button>}
+        <button type="button" role="tab" aria-selected={scope === "global"} onClick={() => void loadContext("global", "通用对话")}><Globe2 size={13} />通用对话</button>
+        {activeTask && <button type="button" role="tab" aria-selected={scope.startsWith("workbench:") || scope.startsWith("task:")} onClick={() => void loadContext(workbenchScope, `工作台 · ${activeTask.label}`)}><ChevronRight size={13} />当前任务</button>}
       </div>
       <ChatPanel />
     </aside>

@@ -11,6 +11,16 @@ MySQL 8     : 127.0.0.1:3307 / cleer_property
 CheMixHub   : /Users/kk/Chem-World
 ```
 
+后端按职责拆分，`server.py` 只保留启动入口：
+
+```text
+server.py              Flask 应用入口
+backend/routes.py      HTTP 路由与请求编排
+backend/chat_service.py 会话上下文与模型对话服务
+db.py                  MySQL 连接、任务仓储、聊天仓储
+core.py                CheMixHub 任务目录与本地推理领域服务
+```
+
 ## 首次启动
 
 启动项目独立数据库：
@@ -58,6 +68,7 @@ npm run dev -- --host 0.0.0.0
 5. 预测结果写入任务快照并标记为 `completed`；异常任务标记为 `failed`。
 6. `/api/predict/sweep` 使用本地模型逐点生成温度或二元配比响应曲线，并追加到同一任务记录。
 7. 任务管理页支持筛选、详情、归档、恢复和载入工作台复跑。
+8. Cleer AI 会话按 `session_id + scope` 写入 MySQL，服务重启后仍可恢复上下文。
 
 ## 主要 API
 
@@ -70,6 +81,8 @@ npm run dev -- --host 0.0.0.0
 | POST | `/api/predict` | 本地预测、Qwen 分析与任务落库 |
 | POST | `/api/predict/sweep` | 本地模型参数扫描 |
 | POST | `/api/chat` | 基于当前预测会话继续追问 |
+| GET | `/api/chat/history` | 读取指定 scope 的持久化会话 |
+| POST | `/api/chat/reset` | 清空指定 scope 的会话 |
 | GET | `/api/task-runs` | 任务列表、筛选与统计 |
 | GET | `/api/task-runs/<id>` | 完整请求、结果和趋势快照 |
 | POST | `/api/task-runs/<id>/archive` | 归档或恢复任务 |
