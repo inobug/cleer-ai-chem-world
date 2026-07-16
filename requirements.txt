@@ -1,0 +1,8 @@
+Flask>=3.0
+PyMySQL>=1.1
+# Below are the CheMixHub dependencies your original app.py needs. Install them
+# together with the CheMixHub project (agents/, src/mixhub/, config/, outputs/):
+omegaconf>=2.3
+openai>=1.0        # qwen agent uses the OpenAI-compatible client
+# torch / torch-geometric / rdkit etc. come from the CheMixHub project's own
+# requirements — install those from the upstream repo you drop in.

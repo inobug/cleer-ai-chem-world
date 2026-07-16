@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>化学混合物性质预测与对话分析</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+</head>
+<body>
+  <div id="dep-banner" class="dep-banner hidden"></div>
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1 class="app-title">化学混合物性质预测与对话分析 <span class="ai-badge">AI</span></h1>
+      <p class="app-sub">通过 AI 对话进行化学混合物性质预测、机理分析与科学解释</p>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn-ghost" id="btn-clear"><span class="ic">🗑</span> 清空对话</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- ============ LEFT: 实验设置 ============ -->
+    <section class="panel left">
+      <div class="panel-head">
+        <div class="panel-title"><span class="ic-square">⚗</span> 实验设置</div>
+        <p class="panel-note">配置混合物体系、条件与预测目标</p>
+      </div>
+
+      <label class="field-label">任务类型</label>
+      <select id="task-select" class="input"></select>
+      <div id="task-summary" class="task-summary">—</div>
+
+      <label class="field-label section-gap">组分输入</label>
+      <div class="comp-table">
+        <div class="comp-head"><span>组分</span><span>摩尔分数</span><span></span></div>
+        <div id="comp-rows"></div>
+      </div>
+      <button id="btn-add-comp" class="btn-dashed">＋ 添加组分</button>
+
+      <label class="field-label section-gap">上下文条件</label>
+      <input id="context" class="input" type="text" placeholder="例如：298.15，多个值用 | 分隔" />
+
+      <label class="field-label section-gap">分析目标</label>
+      <div class="textarea-wrap">
+        <textarea id="analysis-goal" class="input" maxlength="500" rows="3"
+          placeholder="例如：解释为什么该体系的密度偏高。"></textarea>
+        <span class="char-count"><span id="goal-count">0</span>/500</span>
+      </div>
+
+      <div class="btn-row">
+        <button id="btn-fill-demo" class="btn-secondary">填入示例</button>
+        <button id="btn-run" class="btn-primary run-btn">▷ 运行预测</button>
+      </div>
+    </section>
+
+    <!-- ============ CENTER: 对话与分析 ============ -->
+    <section class="panel center">
+      <div class="panel-head">
+        <div class="panel-title"><span class="ic-square">⇄</span> 对话与分析</div>
+        <p class="panel-note">与 AI 助手对话，获取预测结果与科学解释</p>
+      </div>
+
+      <div id="chat" class="chat"></div>
+
+      <div class="composer">
+        <textarea id="chat-input" rows="1" placeholder="继续提问或输入新的分析需求…"></textarea>
+        <div class="composer-tools">
+          <button id="btn-send" class="send-btn" title="发送">➤</button>
+        </div>
+      </div>
+      <p class="composer-hint">按 Enter 发送，Shift + Enter 换行</p>
+    </section>
+
+    <!-- ============ RIGHT: 预测结果 ============ -->
+    <section class="panel right">
+      <div class="panel-head">
+        <div class="panel-title"><span class="ic-square">📊</span> 预测结果</div>
+      </div>
+
+      <div class="result-hero">
+        <div class="result-metric" id="result-metric-label">预测值</div>
+        <div class="result-value-row">
+          <span id="result-value" class="result-value">等待运行</span>
+          <span class="pred-badge">预测值</span>
+        </div>
+        <p id="unit-hint" class="unit-hint"></p>
+      </div>
+
+      <h3 class="block-title section-gap">组分解析</h3>
+      <pre id="resolved-box" class="mono-box">运行预测后显示。</pre>
+
+      <h3 class="block-title section-gap">运行状态</h3>
+      <div id="run-status" class="mono-box status">就绪</div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
