@@ -105,20 +105,21 @@ export function TaskPanel({ onPredict }: TaskPanelProps) {
     try {
       const response = await getTaskCatalog()
       setCatalog(response.tasks)
-      const initialTask = response.tasks.find((task) => task.key === "designsolvents_density__density")
+      const persistedTaskKey = useWorkbenchStore.getState().activeTask?.key
+      const initialTask = response.tasks.find((task) => task.key === persistedTaskKey)
+        ?? response.tasks.find((task) => task.key === "designsolvents_density__density")
         ?? response.tasks[0]
       if (initialTask) {
         setCategory(initialTask.category)
         setTaskKey(initialTask.key)
         applyExample(initialTask)
-        setAssistantContext(`workbench:${initialTask.key}:draft`, `工作台 · ${initialTask.label}`)
       }
     } catch (error) {
       setCatalogError(error instanceof Error ? error.message : "任务目录加载失败")
     } finally {
       setCatalogLoading(false)
     }
-  }, [applyExample, setAssistantContext])
+  }, [applyExample])
 
   useEffect(() => {
     void loadCatalog()

@@ -24,6 +24,7 @@ interface WorkbenchStore {
   lastPrediction: PredictionResponse | null
   providerOnline: boolean | null
   isResponding: boolean
+  respondingScope: string | null
   isPredicting: boolean
   predictionStartedAt: number | null
   activeTask: TaskDefinition | null
@@ -54,6 +55,7 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
       lastPrediction: null,
       providerOnline: null,
       isResponding: false,
+      respondingScope: null,
       isPredicting: false,
       predictionStartedAt: null,
       activeTask: null,
@@ -89,6 +91,7 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
         const userMessage = message("user", `[预测任务] **${request.task.label}**\n\n${request.analysisText || `请预测 ${request.task.property}，并解释该体系的结构–性质关系。`}`, "prediction")
         set((state) => ({
           isResponding: true,
+          respondingScope: scope,
           isPredicting: true,
           predictionStartedAt: Date.now(),
           activeTask: request.task,
@@ -106,6 +109,7 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
           const assistantMessage = message("assistant", result.analysis, "prediction")
           set((state) => ({
             isResponding: false,
+            respondingScope: null,
             isPredicting: false,
             predictionStartedAt: null,
             latestAnalysis: result.analysis,
@@ -125,6 +129,7 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
           const errorMessage = message("assistant", `预测失败：${error instanceof Error ? error.message : "未知错误"}`)
           set((state) => ({
             isResponding: false,
+            respondingScope: null,
             isPredicting: false,
             predictionStartedAt: null,
             isSweeping: false,
@@ -140,6 +145,7 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
         const userMessage = message("user", content)
         set((state) => ({
           isResponding: true,
+          respondingScope: scope,
           messages: [...state.messages, userMessage],
           conversations: { ...state.conversations, [scope]: [...(state.conversations[scope] || []), userMessage] },
         }))
@@ -148,6 +154,7 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
           const assistantMessage = message("assistant", result.assistant)
           set((state) => ({
             isResponding: false,
+            respondingScope: null,
             providerOnline: result.online,
             messages: state.assistantScope === scope ? [...state.messages, assistantMessage] : state.messages,
             conversations: { ...state.conversations, [scope]: [...(state.conversations[scope] || []), assistantMessage] },
@@ -156,6 +163,7 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
           const errorMessage = message("assistant", `对话请求失败：${error instanceof Error ? error.message : "未知错误"}`)
           set((state) => ({
             isResponding: false,
+            respondingScope: null,
             providerOnline: false,
             messages: state.assistantScope === scope ? [...state.messages, errorMessage] : state.messages,
             conversations: { ...state.conversations, [scope]: [...(state.conversations[scope] || []), errorMessage] },
@@ -166,7 +174,7 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
         const scope = get().assistantScope
         try { await resetChat(scope) } finally {
           const welcome = message("assistant", welcomeContent)
-          set((state) => ({ messages: [welcome], conversations: { ...state.conversations, [scope]: [welcome] }, latestAnalysis: "", providerOnline: null, isResponding: false }))
+          set((state) => ({ messages: [welcome], conversations: { ...state.conversations, [scope]: [welcome] }, latestAnalysis: "", providerOnline: null, isResponding: false, respondingScope: null }))
         }
       },
     }),
@@ -181,6 +189,7 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
         latestAnalysis: state.latestAnalysis,
         lastPrediction: state.lastPrediction,
         predictionSweep: state.predictionSweep,
+        activeTask: state.activeTask,
       }),
     },
   ),

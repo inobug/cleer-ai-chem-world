@@ -22,9 +22,12 @@ export function ChatPanel() {
   const messages = useWorkbenchStore((state) => state.messages)
   const latestAnalysis = [...messages].reverse().find((item) => item.role === "assistant" && item.kind === "prediction")?.content || ""
   const isResponding = useWorkbenchStore((state) => state.isResponding)
+  const respondingScope = useWorkbenchStore((state) => state.respondingScope)
+  const assistantScope = useWorkbenchStore((state) => state.assistantScope)
   const providerOnline = useWorkbenchStore((state) => state.providerOnline)
   const sendMessage = useWorkbenchStore((state) => state.sendMessage)
   const resetConversation = useWorkbenchStore((state) => state.resetConversation)
+  const isScopeResponding = isResponding && respondingScope === assistantScope
 
   useEffect(() => {
     if (view === "conversation") {
@@ -94,7 +97,7 @@ export function ChatPanel() {
               </div>
             </article>
           ))}
-          {isResponding && (
+          {isScopeResponding && (
             <div className="chat-thinking"><LoaderCircle size={15} />Cleer AI 正在分析…</div>
           )}
         </div>
