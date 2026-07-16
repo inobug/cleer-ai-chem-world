@@ -7,13 +7,19 @@ export function GlobalAssistantDrawer() {
   const open = useWorkbenchStore((state) => state.assistantOpen)
   const activeTask = useWorkbenchStore((state) => state.activeTask)
   const scope = useWorkbenchStore((state) => state.assistantScope)
+  const lastPrediction = useWorkbenchStore((state) => state.lastPrediction)
   const context = useWorkbenchStore((state) => state.assistantContext)
   const setContext = useWorkbenchStore((state) => state.setAssistantContext)
   const setOpen = useWorkbenchStore((state) => state.setAssistantOpen)
   if (!open) return null
 
+  const completedTaskScope = activeTask && lastPrediction?.task_key === activeTask.key
+    ? lastPrediction.assistant_scope
+    : undefined
   const workbenchScope = activeTask
-    ? (scope.startsWith("workbench:") || scope.startsWith("task:") ? scope : `workbench:${activeTask.key}:draft`)
+    ? (scope.startsWith("workbench:") || scope.startsWith("task:")
+      ? scope
+      : completedTaskScope || `workbench:${activeTask.key}:draft`)
     : "global"
 
   return (
