@@ -20,7 +20,7 @@ export function ChatPanel() {
   const [input, setInput] = useState("")
   const scrollRef = useRef<HTMLDivElement>(null)
   const messages = useWorkbenchStore((state) => state.messages)
-  const latestAnalysis = useWorkbenchStore((state) => state.latestAnalysis)
+  const latestAnalysis = [...messages].reverse().find((item) => item.role === "assistant" && item.kind === "prediction")?.content || ""
   const isResponding = useWorkbenchStore((state) => state.isResponding)
   const providerOnline = useWorkbenchStore((state) => state.providerOnline)
   const sendMessage = useWorkbenchStore((state) => state.sendMessage)

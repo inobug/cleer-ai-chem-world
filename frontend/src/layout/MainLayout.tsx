@@ -1,10 +1,10 @@
 import { motion } from "framer-motion"
-import { BarChart3, Bot, FlaskConical } from "lucide-react"
+import { BarChart3, FlaskConical } from "lucide-react"
 import { useState, type ReactNode } from "react"
 
 import { ProductHeader } from "@/components/Header/ProductHeader"
 import { WorkbenchToolbar } from "@/components/Header/WorkbenchToolbar"
-import { ChatPanel } from "@/components/ChatPanel/ChatPanel"
+import { GlobalAssistantDrawer } from "@/components/ChatPanel/GlobalAssistantDrawer"
 import { ResultPanel } from "@/components/ResultPanel/ResultPanel"
 import { AppSidebar } from "@/components/Sidebar/AppSidebar"
 import { TaskPanel } from "@/components/TaskPanel/TaskPanel"
@@ -22,7 +22,6 @@ import { useSettingsStore } from "@/store/settingsStore"
 const panels: PanelDescriptor[] = [
   { id: "task", label: "任务配置" },
   { id: "result", label: "预测结果" },
-  { id: "workspace", label: "AI 助手" },
 ]
 
 interface ShellPanelProps {
@@ -62,11 +61,13 @@ export function MainLayout({ activeView, onNavigate }: MainLayoutProps) {
   const [activePanel, setActivePanel] = useState<WorkbenchPanel>("task")
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => useSettingsStore.getState().sidebarCollapsed)
   const runPrediction = useWorkbenchStore((state) => state.runPrediction)
+  const assistantOpen = useWorkbenchStore((state) => state.assistantOpen)
+  const setAssistantOpen = useWorkbenchStore((state) => state.setAssistantOpen)
 
   return (
     <div className={cn("app-frame", sidebarCollapsed && "sidebar-collapsed")}>
       <ProductHeader />
-      <AppSidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((value) => { const next = !value; useSettingsStore.getState().setSidebarCollapsed(next); return next })} activeView={activeView} onNavigate={onNavigate} />
+      <AppSidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((value) => { const next = !value; useSettingsStore.getState().setSidebarCollapsed(next); return next })} activeView={activeView} onNavigate={onNavigate} assistantOpen={assistantOpen} onAssistantToggle={() => setAssistantOpen(!assistantOpen)} />
 
       {activeView === "tasks" ? (
         <main className="main-stage task-management-stage">
@@ -107,12 +108,10 @@ export function MainLayout({ activeView, onNavigate }: MainLayoutProps) {
             <ResultPanel />
           </ShellPanel>
 
-          <ShellPanel panel="workspace" activePanel={activePanel} title="Cleer AI 助手" icon={<Bot size={17} />}>
-            <ChatPanel />
-          </ShellPanel>
         </div>
       </main>
       )}
+      <GlobalAssistantDrawer />
     </div>
   )
 }

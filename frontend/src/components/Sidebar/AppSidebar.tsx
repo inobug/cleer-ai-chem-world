@@ -32,9 +32,11 @@ interface AppSidebarProps {
   onToggle: () => void
   activeView: AppView
   onNavigate: (view: AppView) => void
+  assistantOpen: boolean
+  onAssistantToggle: () => void
 }
 
-export function AppSidebar({ collapsed, onToggle, activeView, onNavigate }: AppSidebarProps) {
+export function AppSidebar({ collapsed, onToggle, activeView, onNavigate, assistantOpen, onAssistantToggle }: AppSidebarProps) {
   return (
     <aside className="sidebar">
       <button
@@ -64,12 +66,12 @@ export function AppSidebar({ collapsed, onToggle, activeView, onNavigate }: AppS
         </nav>
       </div>
 
-      <div className="assistant-card">
+      <button className="assistant-card" type="button" aria-expanded={assistantOpen} onClick={onAssistantToggle}>
         <div className="assistant-card__icon"><Sparkles size={18} /></div>
         <strong>AI 助手</strong>
         <p>随时为您提供帮助</p>
         <Bot className="assistant-card__bot" size={38} />
-      </div>
+      </button>
     </aside>
   )
 }

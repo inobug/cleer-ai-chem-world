@@ -34,6 +34,7 @@ export function TaskPanel({ onPredict }: TaskPanelProps) {
   const isPredicting = useWorkbenchStore((state) => state.isPredicting)
   const isSweeping = useWorkbenchStore((state) => state.isSweeping)
   const setActiveTask = useWorkbenchStore((state) => state.setActiveTask)
+  const setAssistantContext = useWorkbenchStore((state) => state.setAssistantContext)
   const draftTaskRun = useWorkbenchStore((state) => state.draftTaskRun)
   const clearTaskRunDraft = useWorkbenchStore((state) => state.clearTaskRunDraft)
   const [catalog, setCatalog] = useState<TaskDefinition[]>([])
@@ -109,13 +110,14 @@ export function TaskPanel({ onPredict }: TaskPanelProps) {
         setCategory(initialTask.category)
         setTaskKey(initialTask.key)
         applyExample(initialTask)
+        setAssistantContext(`workbench:${initialTask.key}:draft`, `工作台 · ${initialTask.label}`)
       }
     } catch (error) {
       setCatalogError(error instanceof Error ? error.message : "任务目录加载失败")
     } finally {
       setCatalogLoading(false)
     }
-  }, [applyExample])
+  }, [applyExample, setAssistantContext])
 
   useEffect(() => {
     void loadCatalog()
@@ -138,6 +140,7 @@ export function TaskPanel({ onPredict }: TaskPanelProps) {
     if (nextTask) {
       setTaskKey(nextTask.key)
       applyExample(nextTask)
+      setAssistantContext(`workbench:${nextTask.key}:draft`, `工作台 · ${nextTask.label}`)
     }
   }
 
@@ -146,6 +149,7 @@ export function TaskPanel({ onPredict }: TaskPanelProps) {
     if (!nextTask) return
     setTaskKey(nextTaskKey)
     applyExample(nextTask)
+    setAssistantContext(`workbench:${nextTask.key}:draft`, `工作台 · ${nextTask.label}`)
   }
 
   function reset() {

@@ -29,7 +29,7 @@ app.secret_key = os.environ.get("CHEMWORLD_SECRET", secrets.token_hex(16))
 
 # In-memory per-session chat state: {session_id: [messages]}. Fine for a
 # single-user local research tool; swap for a store if deployed multi-user.
-_CHAT_STATE: dict[str, list] = {}
+_CHAT_STATE: dict[str, dict[str, list]] = {}
 
 
 def _session_id() -> str:
@@ -42,6 +42,16 @@ def _session_id() -> str:
 
 def _now() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _chat_scope(payload: dict) -> str:
+    scope = str(payload.get("scope") or "global").strip()
+    return scope[:180] or "global"
+
+
+def _chat_messages(sid: str, scope: str):
+    session_state = _CHAT_STATE.setdefault(sid, {})
+    return session_state.get(scope) or core.create_initial_messages()
 
 
 # --------------------------------------------------------------------------- #
@@ -154,7 +164,8 @@ def api_predict():
                 app.logger.exception("Failed to persist task failure")
         return jsonify({"error": str(exc), "kind": type(exc).__name__}), 400
     sid = _session_id()
-    state = _CHAT_STATE.get(sid) or core.create_initial_messages()
+    scope = str(payload.get("assistant_scope") or f"workbench:{task_run_id or payload.get('task_key', 'draft')}")
+    state = _chat_messages(sid, scope)
     state.append(
         {
             "role": "user",
@@ -168,9 +179,10 @@ def api_predict():
         }
     )
     state.append({"role": "assistant", "content": result["analysis"]})
-    _CHAT_STATE[sid] = state
+    _CHAT_STATE.setdefault(sid, {})[scope] = state
     result["timestamp"] = _now()
     result["task_run_id"] = task_run_id
+    result["assistant_scope"] = scope
     if task_run_id:
         try:
             db.complete_task_run(task_run_id, result)
@@ -242,16 +254,32 @@ def api_task_run_archive(public_id: str):
 def api_chat():
     payload = request.get_json(silent=True) or {}
     sid = _session_id()
-    state = _CHAT_STATE.get(sid) or core.create_initial_messages()
+    scope = _chat_scope(payload)
+    session_state = _CHAT_STATE.setdefault(sid, {})
+    is_new_scope = scope not in session_state
+    state = _chat_messages(sid, scope)
+    context = str(payload.get("context") or "").strip()
+    if is_new_scope and context:
+        state.append(
+            {
+                "role": "system",
+                "content": (
+                    f"当前对话上下文：{context}。只基于该上下文回答用户问题；"
+                    "如果上下文没有提供足够信息，请明确说明，不要引用其他任务或会话。"
+                ),
+            }
+        )
     out = core.run_chat(payload.get("message", ""), state)
-    _CHAT_STATE[sid] = out["messages"]
+    _CHAT_STATE.setdefault(sid, {})[scope] = out["messages"]
     return jsonify({"assistant": out["assistant"], "online": out.get("online", False)})
 
 
 @app.route("/api/chat/reset", methods=["POST"])
 def api_chat_reset():
+    payload = request.get_json(silent=True) or {}
     sid = _session_id()
-    _CHAT_STATE[sid] = core.create_initial_messages()
+    scope = _chat_scope(payload)
+    _CHAT_STATE.setdefault(sid, {})[scope] = core.create_initial_messages()
     return jsonify({"ok": True})
 
 

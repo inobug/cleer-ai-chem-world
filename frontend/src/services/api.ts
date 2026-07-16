@@ -55,6 +55,7 @@ export interface PredictionResponse {
   }>
   context_schema?: ContextFieldSchema[]
   task_run_id?: string | null
+  assistant_scope?: string
 }
 
 export interface PredictionSweepResponse {
@@ -123,10 +124,10 @@ function serializePredictionRequest(requestData: PredictionRequest) {
   }
 }
 
-export async function runPrediction(requestData: PredictionRequest): Promise<PredictionResponse> {
+export async function runPrediction(requestData: PredictionRequest, assistantScope?: string): Promise<PredictionResponse> {
   return request<PredictionResponse>("/api/predict", {
     method: "POST",
-    body: JSON.stringify(serializePredictionRequest(requestData)),
+    body: JSON.stringify({ ...serializePredictionRequest(requestData), assistant_scope: assistantScope }),
   })
 }
 
@@ -177,16 +178,16 @@ export async function getAnalysisProviders(): Promise<AnalysisProvider[]> {
   return response.items
 }
 
-export async function sendChat(message: string): Promise<ChatResponse> {
+export async function sendChat(message: string, scope = "global", context = ""): Promise<ChatResponse> {
   return request<ChatResponse>("/api/chat", {
     method: "POST",
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, scope, context }),
   })
 }
 
-export async function resetChat(): Promise<void> {
+export async function resetChat(scope = "global"): Promise<void> {
   await request<{ ok: boolean }>("/api/chat/reset", {
     method: "POST",
-    body: "{}",
+    body: JSON.stringify({ scope }),
   })
 }
