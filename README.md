@@ -17,8 +17,10 @@ CheMixHub   : /Users/kk/Chem-World
 server.py              Flask 应用入口
 backend/routes.py      HTTP 路由与请求编排
 backend/chat_service.py 会话上下文与模型对话服务
+backend/runtime.py     CheMixHub 路径、配置、可选依赖加载
+backend/analysis_service.py Qwen 对话与本地机理分析
 db.py                  MySQL 连接、任务仓储、聊天仓储
-core.py                CheMixHub 任务目录与本地推理领域服务
+core.py                兼容门面：任务目录与本地推理领域服务
 ```
 
 ## 首次启动

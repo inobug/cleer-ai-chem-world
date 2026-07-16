@@ -20,157 +20,44 @@ import json
 import os
 import time
 from datetime import datetime
-from pathlib import Path
 from typing import Any
-
-ROOT_DIR = Path(__file__).resolve().parent
-CHEMIXHUB_ROOT = Path(os.environ.get("CHEMIXHUB_ROOT", ROOT_DIR)).expanduser().resolve()
-CONFIG_DIR = CHEMIXHUB_ROOT / "config"
-OUTPUTS_DIR = CHEMIXHUB_ROOT / "outputs"
-DEFAULT_MODEL = os.environ.get("CHEMIXHUB_CHAT_MODEL", "qwen3.7-plus")
-
-
-def _ensure_runtime_paths() -> None:
-    import sys
-
-    for path in (CHEMIXHUB_ROOT, CHEMIXHUB_ROOT / "src"):
-        value = str(path)
-        if value not in sys.path:
-            sys.path.insert(0, value)
-
-SYSTEM_PROMPT = (
-    "你是 Cleer Property 的化学混合物性质预测与机理分析助手。"
-    "用户可以自由提问，也可以要求预测密度、黏度、溶解度、电导率、熔点等混合物性质。"
-    "当需要模型预测时，应使用本地 CheMixHub 工具结果。"
-    "分析时优先从分子结构、极性、氢键、离子缔合、分子尺寸、链长或支化、"
-    "堆积效率、温度效应和溶剂化机制解释。"
-    "回答使用中文，重点讲清楚结构与性质之间的关系。"
-)
-
-PROPERTY_PROFILES = {
-    "density": {
-        "match": ["density"],
-        "label": "密度",
-        "summary": "关注分子体积、极性匹配、氢键网络和混合致密化。",
-        "focus": "请重点解释分子体积、极性、氢键、形状互补性和堆积效率如何影响密度。",
-        "unit_hint": "单位与数据集标签保持一致。",
-        "examples": {"components": "乙醇 | 水", "fractions": "0.35 | 0.65", "context": "298.15"},
-    },
-    "viscosity": {
-        "match": ["viscosity", "log_viscosity"],
-        "label": "黏度",
-        "summary": "关注链长、构象摩擦、氢键或缔合网络和温度激活流动。",
-        "focus": "请重点解释分子尺寸、链长、支化、氢键网络和温度如何改变流动阻力。",
-        "unit_hint": "可能为原始黏度或对数黏度，取决于所选任务。",
-        "examples": {"components": "乙醇 | 水", "fractions": "0.5 | 0.5", "context": "298.15"},
-    },
-    "conductivity": {
-        "match": ["conductivity"],
-        "label": "电导率",
-        "summary": "关注载流子浓度、离子缔合、溶剂化、介电环境和黏度耦合。",
-        "focus": "请重点解释离子解离、溶剂化壳层、黏度、温度和迁移阻力如何影响电导率。",
-        "unit_hint": "可能为电导率或对数电导率，取决于所选任务。",
-        "examples": {"components": "CCOC(=O)OC | COC(=O)OC", "fractions": "0.4 | 0.6", "context": "298.15"},
-    },
-    "solubility": {
-        "match": ["solubility"],
-        "label": "溶解度",
-        "summary": "关注溶剂化补偿、极性匹配、氢键供受体和疏水或亲水平衡。",
-        "focus": "请重点解释溶剂化、极性匹配、氢键供受体、疏水效应和温度如何影响溶解度。",
-        "unit_hint": "可能为溶解度或对数溶解度，取决于所选任务。",
-        "examples": {
-            "components": "水 | 乙醇\nCC(=O)Nc1ccc(O)cc1",
-            "fractions": "0.7 | 0.3\n1.0",
-            "context": "298.15",
-        },
-    },
-    "melting": {
-        "match": ["melting"],
-        "label": "熔点",
-        "summary": "关注晶格稳定性、共熔效应、氢键网络和组分相互作用。",
-        "focus": "请重点解释晶格破坏、氢键竞争、分子形状和共熔相互作用如何影响熔点。",
-        "unit_hint": "通常为温度，单位随数据集标注。",
-        "examples": {"components": "CCO | O", "fractions": "0.5 | 0.5", "context": ""},
-    },
-}
-
-
-class ChemError(Exception):
-    """User-facing error surfaced to the web client (analogue of ``gr.Error``)."""
-
-
-class DependencyError(ChemError):
-    """Raised when an optional CheMixHub dependency has not been provided yet."""
-
-
-# --------------------------------------------------------------------------- #
-# Lazy dependency loaders                                                      #
-# --------------------------------------------------------------------------- #
-def _load_omegaconf():
-    try:
-        from omegaconf import OmegaConf  # noqa: PLC0415
-    except Exception as exc:  # pragma: no cover - depends on user's env
-        raise DependencyError(
-            "未安装 omegaconf。请先 `pip install omegaconf`，或放入完整的 CheMixHub 依赖。"
-        ) from exc
-    return OmegaConf
-
-
-def _load_resolver():
-    _ensure_runtime_paths()
-    try:
-        from agents.chemical_resolver import (  # noqa: PLC0415
-            build_dataset_alias_map,
-            resolve_component_groups,
-            split_component_groups,
-            split_context_values,
-            split_numeric_groups,
-        )
-    except Exception as exc:  # pragma: no cover
-        raise DependencyError(
-            "未找到 agents.chemical_resolver。请把 CheMixHub 的 agents/ 目录放到项目根目录后重试。"
-        ) from exc
-    return {
-        "build_dataset_alias_map": build_dataset_alias_map,
-        "resolve_component_groups": resolve_component_groups,
-        "split_component_groups": split_component_groups,
-        "split_context_values": split_context_values,
-        "split_numeric_groups": split_numeric_groups,
-    }
-
-
-def _load_agent():
-    _ensure_runtime_paths()
-    try:
-        from agents.qwen_chemixhub_agent import (  # noqa: PLC0415
-            create_client,
-            create_initial_messages,
-            predict_custom_mixture,
-            run_agent_conversation,
-        )
-    except Exception as exc:  # pragma: no cover
-        raise DependencyError(
-            "未找到 agents.qwen_chemixhub_agent。请把 CheMixHub 的 agents/ 目录放到项目根目录后重试。"
-        ) from exc
-    return {
-        "create_client": create_client,
-        "create_initial_messages": create_initial_messages,
-        "predict_custom_mixture": predict_custom_mixture,
-        "run_agent_conversation": run_agent_conversation,
-    }
-
-
-def create_initial_messages(system_prompt: str = SYSTEM_PROMPT) -> list[dict[str, Any]]:
-    """Return the seed message list. Falls back to a local seed if agents missing."""
-    try:
-        return _load_agent()["create_initial_messages"](system_prompt)
-    except DependencyError:
-        return [{"role": "system", "content": system_prompt}]
-
 
 # --------------------------------------------------------------------------- #
 # Task catalog (mirrors app.py)                                                #
 # --------------------------------------------------------------------------- #
+from backend.runtime import (
+    CHEMIXHUB_ROOT as _RUNTIME_CHEMIXHUB_ROOT,
+    CONFIG_DIR as _RUNTIME_CONFIG_DIR,
+    DEFAULT_MODEL as _RUNTIME_DEFAULT_MODEL,
+    OUTPUTS_DIR as _RUNTIME_OUTPUTS_DIR,
+    PROPERTY_PROFILES as _RUNTIME_PROPERTY_PROFILES,
+    SYSTEM_PROMPT as _RUNTIME_SYSTEM_PROMPT,
+    ChemError as _RuntimeChemError,
+    DependencyError as _RuntimeDependencyError,
+    create_initial_messages as _runtime_create_initial_messages,
+    ensure_runtime_paths as _ensure_runtime_paths,
+    load_agent as _runtime_load_agent,
+    load_omegaconf as _runtime_load_omegaconf,
+    load_resolver as _runtime_load_resolver,
+)
+
+CHEMIXHUB_ROOT = _RUNTIME_CHEMIXHUB_ROOT
+CONFIG_DIR = _RUNTIME_CONFIG_DIR
+OUTPUTS_DIR = _RUNTIME_OUTPUTS_DIR
+DEFAULT_MODEL = _RUNTIME_DEFAULT_MODEL
+PROPERTY_PROFILES = _RUNTIME_PROPERTY_PROFILES
+SYSTEM_PROMPT = _RUNTIME_SYSTEM_PROMPT
+ChemError = _RuntimeChemError
+DependencyError = _RuntimeDependencyError
+_load_agent = _runtime_load_agent
+_load_omegaconf = _runtime_load_omegaconf
+_load_resolver = _runtime_load_resolver
+
+
+def create_initial_messages(system_prompt: str = SYSTEM_PROMPT) -> list[dict[str, Any]]:
+    return _runtime_create_initial_messages(system_prompt)
+
+
 def humanize_stem(stem: str) -> str:
     return stem.replace("best_model_dict_", "").replace("_", " ").replace("-", " ").strip().title()
 
@@ -575,54 +462,22 @@ def load_dataset_for_config(config_path: str):
     return config, dataset
 
 
+from backend.analysis_service import (  # noqa: E402
+    build_local_chat_response as _service_build_local_chat_response,
+    build_local_theory_analysis as _service_build_local_theory_analysis,
+    build_theory_prompt as _service_build_theory_prompt,
+    run_chat as _service_run_chat,
+)
+
+build_local_chat_response = _service_build_local_chat_response
+build_local_theory_analysis = _service_build_local_theory_analysis
+
+
 def build_theory_prompt(task_key: str, analysis_goal: str) -> str:
-    task = TASK_CATALOG[task_key]
-    return (
-        f"当前任务是 {task['label']}，数据集为 {task['dataset']}，预测性质为 {task['property']}。"
-        f"分析重点：{task['analysis_focus']}"
-        f"用户目标：{analysis_goal or '请预测该混合物性质，并给出结构-性质机理分析。'}"
-    )
+    return _service_build_theory_prompt(task_key, analysis_goal, TASK_CATALOG)
 
 
-def build_local_theory_analysis(
-    task: dict[str, Any],
-    prediction_result: dict[str, Any],
-    resolved_meta: list[list[dict[str, Any]]],
-) -> str:
-    prediction = prediction_result.get("prediction")
-    external_count = sum(
-        1 for group in resolved_meta for item in group if item.get("source") != "dataset_name"
-    )
-    external_note = ""
-    if external_count:
-        external_note = (
-            f"\n\n注意：本次输入中有 {external_count} 个组分来自数据集名称表之外，"
-            "因此更适合把结果理解为外推趋势参考，最好结合实验或更接近目标体系的数据再做判断。"
-        )
-    return (
-        f"预测结果：{prediction:.6g}。\n\n"
-        f"任务：{task['dataset']} / {task['property']}。{task['unit_hint']}\n\n"
-        f"机理解释：{task['analysis_focus']} "
-        "从结构-性质关系看，混合物性质通常不是各纯组分的线性平均，而是由局部溶剂化、"
-        "分子间作用力、空间堆积和温度激活过程共同决定。若体系中存在更强的氢键或离子缔合，"
-        "可能提高局部有序度或迁移阻力；若组分极性和尺寸互补，则可能带来更稳定的混合环境。"
-        f"{external_note}"
-    )
-
-
-def build_local_chat_response(message: str, error: str | None = None) -> str:
-    lowered = message.casefold()
-    if any(token in lowered for token in ["预测", "密度", "黏度", "溶解", "电导", "熔点", "property"]):
-        return (
-            "我可以把你的混合物输入转成 Chem World 的预测任务，并从结构-性质关系解释结果。"
-            "你可以在左侧选择目标性质，然后输入组分、摩尔分数和温度等上下文。"
-        )
-    suffix = f"\n\n当前在线模型连接失败：{error}" if error else ""
-    return (
-        "可以，我们先从化学直觉出发：混合物性质通常由组分结构、比例、分子间作用力和环境条件共同塑造。"
-        "如果你给出具体组分和目标性质，我可以进一步转成预测任务并做机理分析。"
-        f"{suffix}"
-    )
+run_chat = _service_run_chat
 
 
 def task_dropdown_choices() -> list[dict[str, str]]:
@@ -643,33 +498,6 @@ def fill_demo_inputs(task_key: str) -> dict[str, str]:
         "context": examples.get("context", ""),
         "analysis_goal": f"请预测 {task['property']}，并解释该体系的结构-性质关系。",
     }
-
-
-# --------------------------------------------------------------------------- #
-# Service functions (mirror chat_once / predict_and_analyze)                   #
-# --------------------------------------------------------------------------- #
-def run_chat(message: str, message_state: list[dict[str, Any]] | None) -> dict[str, Any]:
-    """Single chat turn. Returns {'assistant': str, 'messages': list, 'online': bool}."""
-    message_state = list(message_state or create_initial_messages(SYSTEM_PROMPT))
-    text = (message or "").strip()
-    if not text:
-        return {"assistant": "", "messages": message_state, "online": False, "skipped": True}
-
-    message_state.append({"role": "user", "content": text})
-    online = False
-    try:
-        agent = _load_agent()
-        client = agent["create_client"]()
-        result = agent["run_agent_conversation"](
-            client=client, model=DEFAULT_MODEL, messages=message_state
-        )
-        assistant_text = result["assistant_text"]
-        online = True
-    except Exception as exc:  # includes DependencyError + network/API errors
-        assistant_text = build_local_chat_response(text, str(exc))
-        message_state.append({"role": "assistant", "content": assistant_text})
-
-    return {"assistant": assistant_text, "messages": message_state, "online": online}
 
 
 def _prediction_to_text(value: Any) -> str:
