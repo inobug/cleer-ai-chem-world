@@ -60,15 +60,21 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
       sweepError: "",
       draftTaskRun: null,
       setActiveTask: (task) => set({ activeTask: task }),
-      loadTaskRunDraft: (taskRun) => set({
-        draftTaskRun: taskRun,
-        lastPrediction: null,
-        latestAnalysis: "",
-        predictionSweep: null,
-        sweepError: "",
-        providerOnline: null,
-        assistantScope: `task:${taskRun.public_id}`,
-        assistantContext: `历史任务 · ${taskRun.task_label}`,
+      loadTaskRunDraft: (taskRun) => set((state) => {
+        const scope = `task:${taskRun.public_id}`
+        const nextMessages = state.conversations[scope] || [message("assistant", welcomeContent)]
+        return {
+          draftTaskRun: taskRun,
+          lastPrediction: null,
+          latestAnalysis: "",
+          predictionSweep: null,
+          sweepError: "",
+          providerOnline: null,
+          assistantScope: scope,
+          assistantContext: `历史任务 · ${taskRun.task_label}`,
+          messages: nextMessages,
+          conversations: { ...state.conversations, [scope]: nextMessages },
+        }
       }),
       clearTaskRunDraft: () => set({ draftTaskRun: null }),
       setAssistantContext: (scope, context, reset = false) => set((state) => {
@@ -164,6 +170,7 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
     {
       name: "cleer-property-workbench-real-v3",
       partialize: (state) => ({
+        messages: state.messages,
         conversations: state.conversations,
         assistantScope: state.assistantScope,
         assistantContext: state.assistantContext,

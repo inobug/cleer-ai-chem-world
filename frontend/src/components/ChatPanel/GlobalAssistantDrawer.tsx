@@ -12,7 +12,9 @@ export function GlobalAssistantDrawer() {
   const setOpen = useWorkbenchStore((state) => state.setAssistantOpen)
   if (!open) return null
 
-  const workbenchScope = activeTask ? (scope.startsWith("workbench:") ? scope : `workbench:${activeTask.key}:draft`) : "global"
+  const workbenchScope = activeTask
+    ? (scope.startsWith("workbench:") || scope.startsWith("task:") ? scope : `workbench:${activeTask.key}:draft`)
+    : "global"
 
   return (
     <aside className="global-assistant-drawer" aria-label="Cleer AI 全局助手">

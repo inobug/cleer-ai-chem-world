@@ -89,8 +89,9 @@ export function TaskPanel({ onPredict }: TaskPanelProps) {
     setGroups(nextGroups)
     setContextValues(nextContexts)
     setAnalysisText(draftTaskRun.request.analysis_goal || task.example.analysisGoal)
+    setAssistantContext(`task:${draftTaskRun.public_id}`, `历史任务 · ${draftTaskRun.task_label}`)
     clearTaskRunDraft()
-  }, [catalog, clearTaskRunDraft, draftTaskRun])
+  }, [catalog, clearTaskRunDraft, draftTaskRun, setAssistantContext])
 
   const applyExample = useCallback((task: TaskDefinition) => {
     setGroups(groupsFromExample(task))
@@ -159,6 +160,7 @@ export function TaskPanel({ onPredict }: TaskPanelProps) {
     setTaskKey(defaultTask.key)
     setGoals(["预测性质", "工艺窗口"])
     applyExample(defaultTask)
+    setAssistantContext(`workbench:${defaultTask.key}:draft`, `工作台 · ${defaultTask.label}`)
   }
 
   function runPrediction() {
