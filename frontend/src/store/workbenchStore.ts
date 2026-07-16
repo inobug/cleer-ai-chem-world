@@ -16,6 +16,7 @@ const welcomeContent = "欢迎来到 **Cleer Property**。你可以先运行一�
 interface WorkbenchStore {
   messages: ChatMessage[]
   conversations: Record<string, ChatMessage[]>
+  taskScopes: Record<string, string>
   assistantScope: string
   assistantContext: string
   assistantOpen: boolean
@@ -45,6 +46,7 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
     (set, get) => ({
       messages: [message("assistant", welcomeContent)],
       conversations: { global: [message("assistant", welcomeContent)] },
+      taskScopes: {},
       assistantScope: "global",
       assistantContext: "通用对话",
       assistantOpen: false,
@@ -90,6 +92,7 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
           isPredicting: true,
           predictionStartedAt: Date.now(),
           activeTask: request.task,
+          taskScopes: { ...state.taskScopes, [request.task.key]: scope },
           assistantScope: scope,
           assistantContext: `工作台 · ${request.task.label}`,
           messages: [userMessage],
@@ -172,6 +175,7 @@ export const useWorkbenchStore = create<WorkbenchStore>()(
       partialize: (state) => ({
         messages: state.messages,
         conversations: state.conversations,
+        taskScopes: state.taskScopes,
         assistantScope: state.assistantScope,
         assistantContext: state.assistantContext,
         latestAnalysis: state.latestAnalysis,
