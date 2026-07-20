@@ -25,7 +25,7 @@ import core
 import db
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("CHEMWORLD_SECRET", secrets.token_hex(16))
+app.secret_key = os.environ.get("CHEMWORLD_SECRET") or os.environ.get("JWT_SECRET", secrets.token_hex(16))
 
 # In-memory per-session chat state: {session_id: [messages]}. Fine for a
 # single-user local research tool; swap for a store if deployed multi-user.
@@ -50,6 +50,11 @@ def _now() -> str:
 @app.route("/")
 def index():
     return render_template("index.html")
+
+
+@app.route("/health")
+def health():
+    return jsonify({"status": "ok", "service": "chem-world"})
 
 
 # --------------------------------------------------------------------------- #

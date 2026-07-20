@@ -1,0 +1,20 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 CHEMIXHUB_ROOT=/app/Chem-World
+WORKDIR /app/web
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt /tmp/web-requirements.txt
+COPY Chem-World/requirements.txt /tmp/chem-requirements.txt
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu "torch>=2.3.1,<2.7" \
+    && pip install --no-cache-dir -r /tmp/chem-requirements.txt \
+    && pip install --no-cache-dir -r /tmp/web-requirements.txt
+
+COPY Chem-World /app/Chem-World
+COPY . /app/web
+
+EXPOSE 8000
+CMD ["gunicorn", "--workers", "1", "--threads", "4", "--timeout", "300", "--bind", "0.0.0.0:8000", "server:app"]

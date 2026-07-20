@@ -1,0 +1,33 @@
+name: chem-world
+
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - ${CLEER_ENV_FILE:-/data/apps/config/chem-world.env}
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    networks:
+      - cleer-infra
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${CHEM_WORLD_PORT:-18083}:80"
+    depends_on:
+      api: { condition: service_healthy }
+    networks:
+      - cleer-infra
+
+networks:
+  cleer-infra:
+    external: true
+    name: cleer-infra
