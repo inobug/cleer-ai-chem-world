@@ -12,7 +12,10 @@ RUN sed -i 's|http://deb.debian.org|https://mirrors.aliyun.com|g' /etc/apt/sourc
 
 COPY requirements.txt /tmp/web-requirements.txt
 COPY Chem-World/requirements.txt /tmp/chem-requirements.txt
-RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu "torch>=2.3.1,<2.7" \
+RUN pip install --no-cache-dir \
+        --index-url https://download.pytorch.org/whl/cpu \
+        --extra-index-url https://mirrors.aliyun.com/pypi/simple \
+        "torch==2.6.0+cpu" \
     && pip install --no-cache-dir -r /tmp/chem-requirements.txt \
     && pip install --no-cache-dir -r /tmp/web-requirements.txt
 
