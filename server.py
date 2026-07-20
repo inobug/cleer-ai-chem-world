@@ -53,6 +53,7 @@ def index():
 
 
 @app.route("/health")
+@app.route("/api/health")
 def health():
     return jsonify({"status": "ok", "service": "chem-world"})
 
