@@ -1,6 +1,8 @@
 FROM python:3.11-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 CHEMIXHUB_ROOT=/app/Chem-World
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+    CHEMIXHUB_ROOT=/app/Chem-World \
+    PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple
 WORKDIR /app/web
 
 RUN apt-get update \
