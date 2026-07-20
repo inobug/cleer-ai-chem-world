@@ -15,7 +15,9 @@ services:
       retries: 12
       start_period: 45s
     networks:
-      - cleer-infra
+      cleer-infra:
+        aliases:
+          - cleer-property-api
 
   web:
     build: ./frontend
