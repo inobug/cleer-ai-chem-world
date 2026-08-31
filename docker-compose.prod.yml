@@ -2,6 +2,7 @@ name: chem-world
 
 services:
   api:
+    cgroup_parent: cleer-workloads.slice
     build: .
     restart: unless-stopped
     env_file:
@@ -18,8 +19,11 @@ services:
       cleer-infra:
         aliases:
           - cleer-property-api
+    mem_limit: 2g
+    pids_limit: 256
 
   web:
+    cgroup_parent: cleer-workloads.slice
     build: ./frontend
     restart: unless-stopped
     ports:
@@ -28,6 +32,8 @@ services:
       api: { condition: service_healthy }
     networks:
       - cleer-infra
+    mem_limit: 512m
+    pids_limit: 128
 
 networks:
   cleer-infra:
